@@ -1,0 +1,134 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Voice Typing Application</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <div class="app-container">
+
+        <header class="header">
+            <div class="logo">
+                <span class="logo-icon">🎙️</span>
+                <div>
+                    <h2>Voice<span>Type</span></h2>
+                    <p>Speak. Convert. Create.</p>
+                </div>
+            </div>
+            <div class="online-status">
+                <span class="status-dot"></span>
+                Speech Assistant
+            </div>
+        </header>
+
+        <main>
+            <section class="hero">
+                <span class="tag">SMART SPEECH TO TEXT</span>
+                <h1>Turn Your Voice Into <span>Text</span></h1>
+                <p>Speak naturally and convert your voice into text instantly.</p>
+            </section>
+
+            <section class="typing-card">
+
+                <div class="toolbar">
+                    <div>
+                        <label for="language">Select Language</label>
+                        <select id="language">
+                            <option value="en-IN">English</option>
+                            <option value="hi-IN">Hindi</option>
+                            <option value="mr-IN">Marathi</option>
+                        </select>
+                    </div>
+
+                    <div class="status" id="status">
+                        Ready to start
+                    </div>
+                </div>
+
+                <div class="mic-section">
+                    <div class="mic-circle" id="micCircle">
+                        <button id="startBtn" aria-label="Start voice typing">
+                            🎤
+                        </button>
+                    </div>
+                    <h3 id="micTitle">Start Speaking</h3>
+                    <p id="micDescription">
+                        Click the microphone button to begin.
+                    </p>
+                </div>
+
+                <div class="editor">
+                    <div class="editor-header">
+                        <h3>Your Transcribed Text</h3>
+                        <span id="wordCount">0 Words</span>
+                    </div>
+
+                    <textarea
+                        id="output"
+                        placeholder="Your voice will appear here..."
+                        spellcheck="false"
+                    ></textarea>
+
+                    <div class="editor-footer">
+                        <span id="charCount">0 Characters</span>
+
+                        <button id="clearBtn" class="clear-btn">
+                            Clear Text
+                        </button>
+                    </div>
+                </div>
+
+                <div class="controls">
+                    <button id="pauseBtn" class="secondary-btn" disabled>
+                        ⏸ Pause
+                    </button>
+
+                    <button id="stopBtn" class="stop-btn" disabled>
+                        ■ Stop
+                    </button>
+
+                    <button id="copyBtn" class="secondary-btn">
+                        📋 Copy
+                    </button>
+
+                    <button id="downloadBtn" class="download-btn">
+                        ⬇ Download
+                    </button>
+                </div>
+
+            </section>
+
+            <section class="features">
+                <div class="feature">
+                    <span>🌐</span>
+                    <h3>3 Languages</h3>
+                    <p>English, Hindi and Marathi</p>
+                </div>
+
+                <div class="feature">
+                    <span>⚡</span>
+                    <h3>Live Typing</h3>
+                    <p>Instant speech conversion</p>
+                </div>
+
+                <div class="feature">
+                    <span>📁</span>
+                    <h3>Easy Export</h3>
+                    <p>Copy or download your text</p>
+                </div>
+            </section>
+        </main>
+
+        <footer>
+            <p>© 2026 VoiceType | Built with HTML, CSS & JavaScript</p>
+        </footer>
+
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>

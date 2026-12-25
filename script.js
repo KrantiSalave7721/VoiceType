@@ -1,0 +1,532 @@
+
+// =====================================
+// 1. SELECT HTML ELEMENTS
+// =====================================
+
+const startBtn = document.getElementById("startBtn");
+const pauseBtn = document.getElementById("pauseBtn");
+const stopBtn = document.getElementById("stopBtn");
+
+const output = document.getElementById("output");
+const language = document.getElementById("language");
+
+const status = document.getElementById("status");
+const micCircle = document.getElementById("micCircle");
+
+const micTitle = document.getElementById("micTitle");
+const micDescription = document.getElementById("micDescription");
+
+const wordCount = document.getElementById("wordCount");
+const charCount = document.getElementById("charCount");
+
+const clearBtn = document.getElementById("clearBtn");
+const copyBtn = document.getElementById("copyBtn");
+const downloadBtn = document.getElementById("downloadBtn");
+
+
+// =====================================
+// 2. SPEECH RECOGNITION SETUP
+// =====================================
+
+const SpeechRecognition =
+    window.SpeechRecognition ||
+    window.webkitSpeechRecognition;
+
+let recognition = null;
+
+let isListening = false;
+let isPaused = false;
+let shouldListen = false;
+
+let finalTranscript = "";
+
+
+// =====================================
+// 3. CHECK BROWSER SUPPORT
+// =====================================
+
+if (!SpeechRecognition) {
+
+    startBtn.disabled = true;
+
+    status.textContent = "Not Supported";
+
+    micTitle.textContent = "Browser Not Supported";
+
+    micDescription.textContent =
+        "Please use Google Chrome or Microsoft Edge.";
+
+} else {
+
+    recognition = new SpeechRecognition();
+
+    recognition.continuous = true;
+
+    recognition.interimResults = true;
+
+    recognition.lang = language.value;
+
+
+    // =====================================
+    // 4. WHEN SPEECH IS RECOGNIZED
+    // =====================================
+
+    recognition.onresult = function(event) {
+
+        let interimTranscript = "";
+
+        for (
+            let i = event.resultIndex;
+            i < event.results.length;
+            i++
+        ) {
+
+            const transcript =
+                event.results[i][0].transcript;
+
+            if (event.results[i].isFinal) {
+
+                finalTranscript += transcript + " ";
+
+            } else {
+
+                interimTranscript += transcript;
+
+            }
+        }
+
+        output.value =
+            finalTranscript + interimTranscript;
+
+        updateCounter();
+    };
+
+
+    // =====================================
+    // 5. HANDLE SPEECH ERRORS
+    // =====================================
+
+    recognition.onerror = function(event) {
+
+        console.error("Speech Error:", event.error);
+
+        if (
+            event.error === "not-allowed" ||
+            event.error === "service-not-allowed"
+        ) {
+
+            shouldListen = false;
+            isListening = false;
+            isPaused = false;
+
+            status.textContent = "Microphone Permission Denied";
+
+            micTitle.textContent = "Permission Required";
+
+            micDescription.textContent =
+                "Allow microphone access in browser settings.";
+
+            updateControls();
+            return;
+        }
+
+        if (event.error === "audio-capture") {
+
+            status.textContent = "Microphone Not Found";
+
+            shouldListen = false;
+            isListening = false;
+
+            updateControls();
+            return;
+        }
+
+        if (event.error === "no-speech") {
+
+            status.textContent = "No Speech Detected";
+
+        } else if (event.error !== "aborted") {
+
+            status.textContent = "Speech Recognition Error";
+
+        }
+    };
+
+
+    // =====================================
+    // 6. WHEN RECOGNITION ENDS
+    // =====================================
+
+    recognition.onend = function() {
+
+        if (shouldListen) {
+
+            try {
+
+                recognition.start();
+
+            } catch (error) {
+
+                console.log("Recognition restart:", error);
+
+            }
+
+        } else {
+
+            isListening = false;
+
+            updateControls();
+
+        }
+    };
+
+}
+
+
+// =====================================
+// 7. START VOICE TYPING
+// =====================================
+
+startBtn.addEventListener("click", function() {
+
+    if (!recognition || isListening) return;
+
+    finalTranscript = output.value;
+
+    shouldListen = true;
+
+    isPaused = false;
+    isListening = true;
+
+    recognition.lang = language.value;
+
+    try {
+
+        recognition.start();
+
+        status.textContent = "Listening...";
+
+        micTitle.textContent = "Listening to Your Voice";
+
+        micDescription.textContent =
+            "Speak now. Your words will appear below.";
+
+        updateControls();
+
+    } catch (error) {
+
+        shouldListen = false;
+        isListening = false;
+
+        status.textContent = "Unable to Start";
+
+        updateControls();
+
+    }
+
+});
+
+
+// =====================================
+// 8. PAUSE VOICE TYPING
+// =====================================
+
+pauseBtn.addEventListener("click", function() {
+
+    if (!recognition || !isListening) return;
+
+    shouldListen = false;
+
+    isPaused = true;
+
+    isListening = false;
+
+    recognition.stop();
+
+    status.textContent = "Paused";
+
+    micTitle.textContent = "Voice Typing Paused";
+
+    micDescription.textContent =
+        "Click Resume to continue.";
+
+    updateControls();
+
+});
+
+
+// =====================================
+// 9. RESUME VOICE TYPING
+// =====================================
+
+function resumeTyping() {
+
+    if (!recognition || !isPaused) return;
+
+    shouldListen = true;
+
+    isPaused = false;
+
+    isListening = true;
+
+    recognition.lang = language.value;
+
+    try {
+
+        recognition.start();
+
+        status.textContent = "Listening...";
+
+        micTitle.textContent = "Listening to Your Voice";
+
+        micDescription.textContent =
+            "Continue speaking.";
+
+        updateControls();
+
+    } catch (error) {
+
+        shouldListen = false;
+        isListening = false;
+        isPaused = true;
+
+        status.textContent = "Unable to Resume";
+
+        updateControls();
+
+    }
+
+}
+
+
+// Toggle Pause / Resume
+
+pauseBtn.addEventListener("click", function() {
+
+    if (isPaused) {
+
+        resumeTyping();
+
+    }
+
+});
+
+
+// =====================================
+// 10. STOP VOICE TYPING
+// =====================================
+
+stopBtn.addEventListener("click", function() {
+
+    if (!recognition) return;
+
+    shouldListen = false;
+
+    isPaused = false;
+
+    isListening = false;
+
+    recognition.stop();
+
+    status.textContent = "Stopped";
+
+    micTitle.textContent = "Voice Typing Stopped";
+
+    micDescription.textContent =
+        "Click the microphone to start again.";
+
+    updateControls();
+
+});
+
+
+// =====================================
+// 11. UPDATE BUTTONS AND MIC DESIGN
+// =====================================
+
+function updateControls() {
+
+    startBtn.disabled = isListening;
+
+    pauseBtn.disabled =
+        !isListening && !isPaused;
+
+    stopBtn.disabled =
+        !isListening && !isPaused;
+
+    pauseBtn.textContent =
+        isPaused ? "▶ Resume" : "⏸ Pause";
+
+    micCircle.classList.toggle(
+        "active",
+        isListening
+    );
+
+}
+
+
+// =====================================
+// 12. WORD AND CHARACTER COUNTER
+// =====================================
+
+function updateCounter() {
+
+    const text = output.value.trim();
+
+    const words = text
+        ? text.split(/\s+/).length
+        : 0;
+
+    const characters = output.value.length;
+
+    wordCount.textContent = words + " Words";
+
+    charCount.textContent =
+        characters + " Characters";
+
+}
+
+
+// Update count when user manually types
+
+output.addEventListener("input", function() {
+
+    if (!isListening) {
+
+        finalTranscript = output.value;
+
+    }
+
+    updateCounter();
+
+});
+
+
+// =====================================
+// 13. CLEAR TEXT
+// =====================================
+
+clearBtn.addEventListener("click", function() {
+
+    output.value = "";
+
+    finalTranscript = "";
+
+    updateCounter();
+
+});
+
+
+// =====================================
+// 14. COPY TEXT
+// =====================================
+
+copyBtn.addEventListener("click", async function() {
+
+    const text = output.value;
+
+    if (!text.trim()) {
+
+        alert("Please enter or speak some text first.");
+
+        return;
+
+    }
+
+    try {
+
+        await navigator.clipboard.writeText(text);
+
+        alert("Text copied successfully!");
+
+    } catch (error) {
+
+        output.select();
+
+        const copied = document.execCommand("copy");
+
+        alert(
+            copied
+                ? "Text copied successfully!"
+                : "Unable to copy text."
+        );
+
+    }
+
+});
+
+
+// =====================================
+// 15. DOWNLOAD TEXT FILE
+// =====================================
+
+downloadBtn.addEventListener("click", function() {
+
+    const text = output.value;
+
+    if (!text.trim()) {
+
+        alert("No text available to download.");
+
+        return;
+
+    }
+
+    const blob = new Blob(
+        ["\uFEFF" + text],
+        { type: "text/plain;charset=utf-8" }
+    );
+
+    const url = URL.createObjectURL(blob);
+
+    const link = document.createElement("a");
+
+    link.href = url;
+
+    link.download = "voice-typing-text.txt";
+
+    document.body.appendChild(link);
+
+    link.click();
+
+    link.remove();
+
+    URL.revokeObjectURL(url);
+
+});
+
+
+// =====================================
+// 16. CHANGE LANGUAGE
+// =====================================
+
+language.addEventListener("change", function() {
+
+    if (isListening) {
+
+        alert("Please pause or stop before changing language.");
+
+        language.value = recognition.lang;
+
+        return;
+
+    }
+
+    if (recognition) {
+
+        recognition.lang = language.value;
+
+    }
+
+});
+
+
+// =====================================
+// 17. INITIALIZE APPLICATION
+// =====================================
+
+updateCounter();
+
+updateControls();
+
+console.log("Voice Typing Application Loaded!");
