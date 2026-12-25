@@ -40,6 +40,10 @@ let shouldListen = false;
 
 let finalTranscript = "";
 
+// Current recognition session results
+let sessionFinalTranscript = "";
+let sessionInterimTranscript = "";
+
 
 // =====================================
 // 3. CHECK BROWSER SUPPORT
@@ -50,7 +54,6 @@ if (!SpeechRecognition) {
     startBtn.disabled = true;
 
     status.textContent = "Not Supported";
-
     micTitle.textContent = "Browser Not Supported";
 
     micDescription.textContent =
@@ -61,49 +64,70 @@ if (!SpeechRecognition) {
     recognition = new SpeechRecognition();
 
     recognition.continuous = true;
-
     recognition.interimResults = true;
-
     recognition.lang = language.value;
 
 
     // =====================================
-    // 4. WHEN SPEECH IS RECOGNIZED
+    // 4. SPEECH RECOGNITION START
+    // =====================================
+
+    recognition.onstart = function() {
+
+        isListening = true;
+
+        status.textContent = "Listening...";
+        micTitle.textContent = "Listening to Your Voice";
+
+        micDescription.textContent =
+            "Speak now. Your words will appear below.";
+
+        updateControls();
+    };
+
+
+    // =====================================
+    // 5. SPEECH RESULT
     // =====================================
 
     recognition.onresult = function(event) {
 
-        let interimTranscript = "";
+        // Rebuild results for this session.
+        // This prevents previously received results
+        // from being appended repeatedly.
 
-        for (
-            let i = event.resultIndex;
-            i < event.results.length;
-            i++
-        ) {
+        let finalText = "";
+        let interimText = "";
+
+        for (let i = 0; i < event.results.length; i++) {
 
             const transcript =
                 event.results[i][0].transcript;
 
             if (event.results[i].isFinal) {
 
-                finalTranscript += transcript + " ";
+                finalText += transcript + " ";
 
             } else {
 
-                interimTranscript += transcript;
-
+                interimText += transcript;
             }
         }
 
+        sessionFinalTranscript = finalText;
+        sessionInterimTranscript = interimText;
+
         output.value =
-            finalTranscript + interimTranscript;
+            finalTranscript +
+            sessionFinalTranscript +
+            sessionInterimTranscript;
 
         updateCounter();
     };
 
 
     // =====================================
-    // 5. HANDLE SPEECH ERRORS
+    // 6. HANDLE SPEECH ERRORS
     // =====================================
 
     recognition.onerror = function(event) {
@@ -119,45 +143,50 @@ if (!SpeechRecognition) {
             isListening = false;
             isPaused = false;
 
-            status.textContent = "Microphone Permission Denied";
+            status.textContent =
+                "Microphone Permission Denied";
 
-            micTitle.textContent = "Permission Required";
+            micTitle.textContent =
+                "Permission Required";
 
             micDescription.textContent =
                 "Allow microphone access in browser settings.";
 
-            updateControls();
-            return;
-        }
-
-        if (event.error === "audio-capture") {
-
-            status.textContent = "Microphone Not Found";
+        } else if (event.error === "audio-capture") {
 
             shouldListen = false;
             isListening = false;
 
-            updateControls();
-            return;
-        }
+            status.textContent = "Microphone Not Found";
 
-        if (event.error === "no-speech") {
+        } else if (event.error === "no-speech") {
 
             status.textContent = "No Speech Detected";
 
         } else if (event.error !== "aborted") {
 
             status.textContent = "Speech Recognition Error";
-
         }
+
+        updateControls();
     };
 
 
     // =====================================
-    // 6. WHEN RECOGNITION ENDS
+    // 7. WHEN RECOGNITION ENDS
     // =====================================
 
     recognition.onend = function() {
+
+        // Save completed session results once.
+        finalTranscript += sessionFinalTranscript;
+
+        sessionFinalTranscript = "";
+        sessionInterimTranscript = "";
+
+        output.value = finalTranscript;
+
+        updateCounter();
 
         if (shouldListen) {
 
@@ -175,8 +204,16 @@ if (!SpeechRecognition) {
 
             isListening = false;
 
-            updateControls();
+            if (!isPaused) {
 
+                status.textContent = "Stopped";
+                micTitle.textContent = "Voice Typing Stopped";
+
+                micDescription.textContent =
+                    "Click the microphone to start again.";
+            }
+
+            updateControls();
         }
     };
 
@@ -184,7 +221,7 @@ if (!SpeechRecognition) {
 
 
 // =====================================
-// 7. START VOICE TYPING
+// 8. START VOICE TYPING
 // =====================================
 
 startBtn.addEventListener("click", function() {
@@ -193,10 +230,11 @@ startBtn.addEventListener("click", function() {
 
     finalTranscript = output.value;
 
-    shouldListen = true;
+    sessionFinalTranscript = "";
+    sessionInterimTranscript = "";
 
+    shouldListen = true;
     isPaused = false;
-    isListening = true;
 
     recognition.lang = language.value;
 
@@ -204,109 +242,69 @@ startBtn.addEventListener("click", function() {
 
         recognition.start();
 
-        status.textContent = "Listening...";
-
-        micTitle.textContent = "Listening to Your Voice";
-
-        micDescription.textContent =
-            "Speak now. Your words will appear below.";
-
-        updateControls();
-
     } catch (error) {
 
         shouldListen = false;
-        isListening = false;
 
         status.textContent = "Unable to Start";
 
-        updateControls();
+        console.error(error);
 
+        updateControls();
     }
 
 });
 
 
 // =====================================
-// 8. PAUSE VOICE TYPING
+// 9. PAUSE AND RESUME
 // =====================================
 
 pauseBtn.addEventListener("click", function() {
 
-    if (!recognition || !isListening) return;
+    if (!recognition) return;
 
-    shouldListen = false;
-
-    isPaused = true;
-
-    isListening = false;
-
-    recognition.stop();
-
-    status.textContent = "Paused";
-
-    micTitle.textContent = "Voice Typing Paused";
-
-    micDescription.textContent =
-        "Click Resume to continue.";
-
-    updateControls();
-
-});
-
-
-// =====================================
-// 9. RESUME VOICE TYPING
-// =====================================
-
-function resumeTyping() {
-
-    if (!recognition || !isPaused) return;
-
-    shouldListen = true;
-
-    isPaused = false;
-
-    isListening = true;
-
-    recognition.lang = language.value;
-
-    try {
-
-        recognition.start();
-
-        status.textContent = "Listening...";
-
-        micTitle.textContent = "Listening to Your Voice";
-
-        micDescription.textContent =
-            "Continue speaking.";
-
-        updateControls();
-
-    } catch (error) {
+    // PAUSE
+    if (isListening) {
 
         shouldListen = false;
-        isListening = false;
         isPaused = true;
 
-        status.textContent = "Unable to Resume";
+        status.textContent = "Paused";
+        micTitle.textContent = "Voice Typing Paused";
+
+        micDescription.textContent =
+            "Click Resume to continue.";
+
+        recognition.stop();
 
         updateControls();
 
     }
 
-}
+    // RESUME
+    else if (isPaused) {
 
+        shouldListen = true;
+        isPaused = false;
 
-// Toggle Pause / Resume
+        recognition.lang = language.value;
 
-pauseBtn.addEventListener("click", function() {
+        try {
 
-    if (isPaused) {
+            recognition.start();
 
-        resumeTyping();
+        } catch (error) {
 
+            shouldListen = false;
+            isPaused = true;
+
+            status.textContent = "Unable to Resume";
+
+            console.error(error);
+
+            updateControls();
+        }
     }
 
 });
@@ -321,19 +319,21 @@ stopBtn.addEventListener("click", function() {
     if (!recognition) return;
 
     shouldListen = false;
-
     isPaused = false;
 
-    isListening = false;
+    if (isListening) {
 
-    recognition.stop();
+        recognition.stop();
 
-    status.textContent = "Stopped";
+    } else {
 
-    micTitle.textContent = "Voice Typing Stopped";
+        status.textContent = "Stopped";
 
-    micDescription.textContent =
-        "Click the microphone to start again.";
+        micTitle.textContent = "Voice Typing Stopped";
+
+        micDescription.textContent =
+            "Click the microphone to start again.";
+    }
 
     updateControls();
 
@@ -341,7 +341,7 @@ stopBtn.addEventListener("click", function() {
 
 
 // =====================================
-// 11. UPDATE BUTTONS AND MIC DESIGN
+// 11. UPDATE BUTTONS
 // =====================================
 
 function updateControls() {
@@ -383,15 +383,16 @@ function updateCounter() {
 
     charCount.textContent =
         characters + " Characters";
-
 }
 
 
-// Update count when user manually types
+// =====================================
+// 13. MANUAL TEXT INPUT
+// =====================================
 
 output.addEventListener("input", function() {
 
-    if (!isListening) {
+    if (!isListening && !isPaused) {
 
         finalTranscript = output.value;
 
@@ -403,7 +404,7 @@ output.addEventListener("input", function() {
 
 
 // =====================================
-// 13. CLEAR TEXT
+// 14. CLEAR TEXT
 // =====================================
 
 clearBtn.addEventListener("click", function() {
@@ -411,6 +412,8 @@ clearBtn.addEventListener("click", function() {
     output.value = "";
 
     finalTranscript = "";
+    sessionFinalTranscript = "";
+    sessionInterimTranscript = "";
 
     updateCounter();
 
@@ -418,7 +421,7 @@ clearBtn.addEventListener("click", function() {
 
 
 // =====================================
-// 14. COPY TEXT
+// 15. COPY TEXT
 // =====================================
 
 copyBtn.addEventListener("click", async function() {
@@ -430,7 +433,6 @@ copyBtn.addEventListener("click", async function() {
         alert("Please enter or speak some text first.");
 
         return;
-
     }
 
     try {
@@ -450,14 +452,13 @@ copyBtn.addEventListener("click", async function() {
                 ? "Text copied successfully!"
                 : "Unable to copy text."
         );
-
     }
 
 });
 
 
 // =====================================
-// 15. DOWNLOAD TEXT FILE
+// 16. DOWNLOAD TEXT FILE
 // =====================================
 
 downloadBtn.addEventListener("click", function() {
@@ -469,7 +470,6 @@ downloadBtn.addEventListener("click", function() {
         alert("No text available to download.");
 
         return;
-
     }
 
     const blob = new Blob(
@@ -497,19 +497,18 @@ downloadBtn.addEventListener("click", function() {
 
 
 // =====================================
-// 16. CHANGE LANGUAGE
+// 17. CHANGE LANGUAGE
 // =====================================
 
 language.addEventListener("change", function() {
 
-    if (isListening) {
+    if (isListening || isPaused) {
 
-        alert("Please pause or stop before changing language.");
+        alert("Please stop before changing language.");
 
         language.value = recognition.lang;
 
         return;
-
     }
 
     if (recognition) {
@@ -522,7 +521,7 @@ language.addEventListener("change", function() {
 
 
 // =====================================
-// 17. INITIALIZE APPLICATION
+// 18. INITIALIZE APPLICATION
 // =====================================
 
 updateCounter();
